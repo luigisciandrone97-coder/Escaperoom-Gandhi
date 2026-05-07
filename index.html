@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Escape Room: Mahatma Gandhi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Montserrat:wght@300;400;600;800&display=swap');
+        
+        :root {
+            --saffron: #FF9933;
+            --white: #FFFFFF;
+            --india-green: #138808;
+            --navy: #000080;
+            --earth: #5d4037;
+        }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: #fdfaf5;
+            color: #2c2c2c;
+        }
+
+        .title-font { font-family: 'Libre+Baskerville', serif; }
+
+        .gandhi-card {
+            background: white;
+            border-radius: 2rem;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.05);
+            border-bottom: 6px solid var(--earth);
+        }
+
+        .progress-bar {
+            height: 10px;
+            background: #e2e8f0;
+            border-radius: 5px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--saffron), #fff, var(--india-green));
+            transition: width 0.3s ease-in-out;
+        }
+
+        .option-btn {
+            border: 2px solid #f1f5f9;
+            transition: all 0.2s;
+            text-align: left;
+            padding: 1.25rem 1.5rem;
+            border-radius: 1.25rem;
+            width: 100%;
+            font-weight: 500;
+        }
+
+        .option-btn:hover:not(:disabled) {
+            border-color: var(--saffron);
+            background: #fffcf8;
+        }
+
+        .option-btn.selected {
+            border-color: var(--saffron);
+            background: #fff7ed;
+        }
+
+        .option-btn.correct {
+            border-color: var(--india-green);
+            background: #f0fdf4;
+            color: #166534;
+        }
+
+        .hidden { display: none; }
+        
+        .shake { animation: shake 0.4s ease-in-out; }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px); }
+            75% { transform: translateX(8px); }
+        }
+
+        .step-indicator {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            font-weight: bold;
+            background: #e2e8f0;
+            color: #64748b;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .step-indicator.active { background: var(--saffron); color: white; transform: scale(1.15); box-shadow: 0 4px 10px rgba(255, 153, 51, 0.3); }
+        .step-indicator.solved { background: var(--india-green); color: white; }
+
+        .curiosity-scroll {
+            max-height: 400px;
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: var(--saffron) transparent;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 md:p-8">
+
+    <div id="game-container" class="w-full max-w-4xl">
+        
+        <div id="intro-screen" class="gandhi-card p-8 md:p-12 text-center">
+            <div class="mb-6 text-orange-500 text-6xl">🕉️</div>
+            <h1 class="title-font text-4xl md:text-5xl font-bold mb-6">Il Cammino del Mahatma</h1>
+            
+            <div class="text-left space-y-4 mb-10 text-slate-700 leading-relaxed">
+                <div class="bg-orange-50 p-6 rounded-2xl border-l-4 border-orange-400">
+                    <h3 class="font-bold text-orange-800 mb-2">Inquadramento Storico: L'India sotto il Raj</h3>
+                    <p>Tra la fine del XIX e la metà del XX secolo, l'India era il cuore dell'Impero Britannico. Mohandas Gandhi trasformò la lotta per l'indipendenza in un movimento basato sulla <strong>Non-Violenza (Ahimsa)</strong> e sulla <strong>Forza della Verità (Satyagraha)</strong>.</p>
+                </div>
+                <p>Esplorerai 20 tappe fondamentali. Ogni risposta corretta sbloccherà una <strong>Curiosità</strong> dettagliata per approfondire la tua conoscenza.</p>
+            </div>
+
+            <button onclick="startGame()" class="bg-orange-600 text-white px-12 py-4 rounded-full font-black text-lg hover:bg-orange-700 transition shadow-lg transform hover:scale-105">
+                INIZIA IL VIAGGIO
+            </button>
+        </div>
+
+        <div id="quiz-screen" class="hidden">
+            <div id="step-nav" class="flex flex-wrap justify-center gap-2 mb-6"></div>
+
+            <div class="mb-8">
+                <div class="flex justify-between items-end mb-4">
+                    <div>
+                        <span id="category-label" class="text-orange-600 font-bold text-xs tracking-widest uppercase"></span>
+                        <h2 id="step-title" class="text-2xl font-black title-font"></h2>
+                    </div>
+                    <div class="text-right">
+                        <span id="score-label" class="bg-slate-100 px-4 py-1 rounded-full text-sm font-bold text-slate-500"></span>
+                    </div>
+                </div>
+                <div class="progress-bar"><div id="progress-fill" class="progress-fill"></div></div>
+            </div>
+
+            <div id="main-content" class="gandhi-card p-8 md:p-10 transition-all duration-300"></div>
+
+            <div id="feedback-msg" class="hidden mt-4 p-4 rounded-xl text-center font-bold"></div>
+
+            <div id="curiosity-box" class="hidden mt-6 bg-white p-6 rounded-2xl border-2 border-emerald-100 shadow-sm animate-fade-in">
+                <div class="flex flex-col md:flex-row gap-6">
+                    <div class="text-4xl hidden md:block">📜</div>
+                    <div class="curiosity-scroll pr-2 w-full">
+                        <h4 class="font-black text-emerald-800 text-sm uppercase mb-3 border-b border-emerald-50 pb-2">Curiosità</h4>
+                        <div id="curiosity-text" class="text-slate-600 text-sm leading-relaxed space-y-4"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-8 flex flex-col md:flex-row gap-4">
+                <button id="prev-btn" onclick="changeStep(-1)" class="flex-1 bg-white border border-slate-200 py-4 rounded-2xl font-bold text-slate-600 hover:bg-slate-50 transition">INDIETRO</button>
+                <button id="check-btn" onclick="validateAnswer()" class="flex-[2] bg-orange-600 text-white py-4 rounded-2xl font-black shadow-lg hover:bg-orange-700 transition">VERIFICA RISPOSTA</button>
+                <button id="next-btn" onclick="changeStep(1)" class="flex-1 bg-slate-800 text-white py-4 rounded-2xl font-bold hover:bg-black transition">AVANTI</button>
+            </div>
+            
+            <div class="text-center mt-8">
+                <button onclick="tryFinish()" class="text-slate-400 font-bold text-sm underline uppercase tracking-widest hover:text-orange-600 transition">Concludi l'esperienza</button>
+            </div>
+        </div>
+
+        <div id="end-screen" class="hidden gandhi-card p-12 text-center">
+            <div class="text-7xl mb-6">🕊️</div>
+            <h2 class="title-font text-4xl font-bold mb-4">Eredità del Mahatma</h2>
+            <p class="text-lg text-slate-600 mb-8 leading-relaxed max-w-2xl mx-auto">
+                Hai completato il cammino. Gandhi ha dimostrato che la forza morale può abbattere i muri dell'ingiustizia e che il coraggio non risiede nella violenza, ma nella perseveranza verso la Verità.
+            </p>
+            <div id="final-stats" class="mb-10 p-6 bg-orange-50 rounded-2xl border border-orange-200 text-orange-800 font-bold text-xl"></div>
+            <button onclick="location.reload()" class="bg-orange-600 text-white px-12 py-5 rounded-full font-black hover:bg-orange-700 shadow-xl transition transform hover:scale-105">RICOMINCIA IL VIAGGIO</button>
+        </div>
+
+    </div>
+
+    <script>
+        const questData = [
+            { id: 1, cat: "Le Origini", title: "Nascita", context: "Mohandas Karamchand Gandhi nacque il 2 ottobre 1869 in una famiglia di mercanti.", question: "In quale città è nato il Mahatma?", type: "choice", options: ["Mumbai", "Porbandar", "New Delhi", "Calcutta"], answer: "Porbandar", curiosity: "Porbandar era un piccolo principato nello stato del Gujarat. La madre di Gandhi, Putlibai, era una donna estremamente religiosa che praticava regolarmente il digiuno e l'ascesi. Da lei, Mohandas imparò i valori della tolleranza e della non-violenza fin dalla tenera età. L'influenza materna fu tale che Gandhi rimase vegetariano per tutta la vita e mantenne una profonda fede nell'auto-disciplina. Il nome 'Karamchand' era quello di suo padre, mentre 'Mohandas' significa 'servitore di Krishna'." },
+            { id: 2, cat: "Formazione", title: "Gli Studi", context: "Dopo un matrimonio combinato a soli 13 anni, Gandhi decise di cercare fortuna all'estero.", question: "Quale professione andò a studiare a Londra?", type: "choice", options: ["Medicina", "Giurisprudenza (Avvocato)", "Ingegneria", "Filosofia"], answer: "Giurisprudenza (Avvocato)", curiosity: "Gandhi arrivò a Londra nel 1888. Inizialmente cercò di emulare i costumi inglesi: prese lezioni di ballo, violino e dizione, cercando di diventare un perfetto 'gentleman'. Tuttavia, presto abbandonò queste pretese per tornare a uno stile di vita frugale. Fu a Londra che iniziò a leggere seriamente la Bhagavad Gita (il testo sacro indù) in una traduzione inglese, insieme al Discorso della Montagna di Gesù, trovando parallelismi tra la rinuncia e il servizio. Si laureò all'Inner Temple nel 1891." },
+            { id: 3, cat: "L'Epifania", title: "Il Treno", context: "Nel 1893 accettò un contratto in Sudafrica. Fu lì che visse la sua prima grande ingiustizia.", question: "Perché fu gettato fuori dal treno a Pietermaritzburg?", type: "choice", options: ["Non aveva il biglietto", "Era un treno merci", "Era indiano e sedeva in prima classe", "Voleva viaggiare gratis"], answer: "Era indiano e sedeva in prima classe", curiosity: "Questo è considerato il 'momento decisivo' della sua vita. Nonostante avesse un biglietto valido, un passeggero bianco si lamentò della sua presenza. Gli fu ordinato di andare nel furgone bagagli, si rifiutò e fu espulso dal treno. Passò la notte nella gelida sala d'attesa della stazione, tremando di freddo e riflettendo se tornare in India o lottare per i suoi diritti. Scelse la lotta, realizzando che la dignità umana non può essere calpestata dalla pigmentazione della pelle." },
+            { id: 4, cat: "Filosofia", title: "Satyagraha", context: "Gandhi sentiva che la parola 'resistenza passiva' non esprimeva correttamente la sua potenza spirituale.", question: "Cosa significa letteralmente il termine 'Satyagraha'?", type: "choice", options: ["Guerra Santa", "Resistenza Passiva", "Forza della Verità", "Silenzio Assoluto"], answer: "Forza della Verità", curiosity: "Il termine deriva dal sanscrito 'Satya' (Verità) e 'Agraha' (Insistenza o Forza). Per Gandhi, la Verità non era solo un concetto astratto, ma l'essenza stessa di Dio. Il Satyagraha non è l'arma dei deboli, ma dei forti: richiede il coraggio di subire sofferenze senza infliggerne agli altri. Si basa sul principio che il male può essere sconfitto solo rendendo l'oppressore consapevole della sua stessa ingiustizia attraverso la forza dell'amore e della pazienza." },
+            { id: 5, cat: "Politica", title: "Il Ritorno", context: "Quando tornò in India nel 1915, era già famoso per le sue battaglie in Sudafrica.", question: "Quale leader indiano lo invitò a unirsi alla lotta nazionale?", type: "choice", options: ["Gopal Krishna Gokhale", "Jawaharlal Nehru", "Subhas Chandra Bose", "Lord Mountbatten"], answer: "Gopal Krishna Gokhale", curiosity: "Gokhale, un moderato del Congresso Nazionale Indiano, fu il mentore politico di Gandhi. Gli diede un consiglio fondamentale: 'Chiudi la bocca e apri gli occhi'. Gandhi passò il primo anno viaggiando in terza classe sui treni per tutta l'India, vivendo a contatto con i contadini poveri che costituivano l'80% della popolazione. Questo viaggio lo trasformò: smise di indossare abiti occidentali e adottò il semplice 'dhoti' di cotone bianco, diventando uno di loro." },
+            { id: 6, cat: "Simboli", title: "L'Arcolaio", context: "Gandhi credeva che la libertà politica fosse inutile senza l'autosufficienza economica.", question: "Qual era il simbolo dell'autosufficienza economica?", type: "choice", options: ["Charkha (Arcolaio)", "Spada", "Corona", "Libro"], answer: "Charkha (Arcolaio)", curiosity: "L'Impero Britannico distruggeva l'economia indiana importando cotone grezzo a prezzi bassi per poi rivendere i tessuti finiti prodotti a Manchester. Gandhi lanciò il movimento 'Swadeshi', esortando gli indiani a filare e tessere i propri abiti. L'arcolaio (Charkha) divenne un simbolo di meditazione e dignità del lavoro manuale. Lui stesso filava ogni giorno per almeno un'ora, sostenendo che 'ogni giro di ruota fila un filo della libertà dell'India'." },
+            { id: 7, cat: "Movimenti", title: "Non-Cooperazione", context: "Nel 1919 il governo britannico approvò leggi restrittive. Gandhi rispose con la disobbedienza.", question: "In cosa consisteva il movimento di Non-Cooperazione?", type: "choice", options: ["Attacchi alle banche", "Rifiuto di comprare merci inglesi", "Fuga dall'India", "Collaborazione con il governo"], answer: "Rifiuto di comprare merci inglesi", curiosity: "Il movimento chiedeva agli indiani di rinunciare ai titoli onorifici, ritirare i figli dalle scuole governative britanniche e boicottare tribunali e merci straniere. Il principio era semplice: 'Gli inglesi non sono in India perché sono forti, ma perché noi cooperiamo con loro. Se smettiamo di farlo, il loro governo cadrà in un anno'. Il movimento fu sospeso da Gandhi dopo l'incidente di Chauri Chaura nel 1922, dove una folla inferocita uccise 22 poliziotti: non voleva l'indipendenza macchiata dal sangue." },
+            { id: 8, cat: "Doveri", title: "L'Ahimsa", context: "L'Ahimsa è il perno della vita di Gandhi.", question: "Qual è l'essenza dell'Ahimsa?", type: "choice", options: ["Giustizia rapida", "Non-violenza", "Preghiera solitaria", "Sacrificio animale"], answer: "Non-violenza", curiosity: "L'Ahimsa non è solo l'astensione dall'atto fisico di uccidere. Per Gandhi, è l'assenza totale di cattiveria verso tutto ciò che vive. Implica amore incondizionato, anche verso il nemico. Egli scriveva che 'la non-violenza è la legge della nostra specie, come la violenza è la legge dei bruti'. Praticare l'Ahimsa richiede una forza d'animo superiore, poiché significa essere pronti a morire per la propria causa senza desiderare la morte dell'oppressore." },
+            { id: 9, cat: "La Svolta", title: "La Marcia del Sale", context: "I britannici avevano il monopolio sul sale, fondamentale per la vita.", question: "Quanti chilometri percorse a piedi verso l'Oceano?", type: "choice", options: ["100 km", "380 km", "50 km", "1000 km"], answer: "380 km", curiosity: "Nel 1930, all'età di 61 anni, Gandhi partì dal suo Ashram con 78 seguaci. Lungo la strada, migliaia di persone si unirono a lui. La marcia durò 24 giorni fino al villaggio costiero di Dandi. Arrivato sulla spiaggia, raccolse un pugno di fango salato, infrangendo la legge che vietava agli indiani di raccogliere sale. Questo gesto semplice ma potentissimo scatenò un'ondata di disobbedienza civile in tutto il paese, portando all'arresto di oltre 60.000 persone." },
+            { id: 10, cat: "Religione", title: "Unità", context: "L'India è una terra di incredibile diversità religiosa.", question: "Gandhi voleva un'India divisa per religioni?", type: "tf", answer: false, curiosity: "Gandhi era un indù devoto, ma leggeva regolarmente il Corano, la Bibbia e i testi sikh. Egli diceva: 'Io sono un indù, un musulmano, un cristiano, un ebreo'. Il suo sogno era un'India secolare e unita. Lottò strenuamente contro l'idea della 'Teoria delle due nazioni' che avrebbe portato alla creazione del Pakistan, credendo che dividere il paese su basi religiose sarebbe stata una 'vivisezione' dell'India stessa. Purtroppo, le tensioni politiche prevalsero sul suo ideale di unità fraterna." },
+            { id: 11, cat: "Società", title: "Gli Ultimi", context: "Gandhi lottò contro il sistema delle caste.", question: "Come chiamò Gandhi gli 'intoccabili'?", type: "choice", options: ["Servi", "Harijan (Figli di Dio)", "Shudra", "Guerrieri"], answer: "Harijan (Figli di Dio)", curiosity: "Gli 'intoccabili' (Dalit) erano esclusi dalla vita sociale. Gandhi visse nei loro quartieri, pulì le loro latrine per dare l'esempio e adottò una bambina intoccabile nella sua famiglia. Sebbene il termine 'Harijan' sia oggi considerato da molti Dalit come paternalistico, all'epoca fu un passo rivoluzionario per scuotere la coscienza degli indù ortodossi e denunciare l'intoccabilità come una piaga morale che minacciava l'anima dell'Induismo stesso." },
+            { id: 12, cat: "Conflitti", title: "Seconda Guerra Mondiale", context: "Durante la guerra, l'India fu coinvolta senza consultazioni.", question: "Qual era il nome del movimento lanciato nel 1942?", type: "choice", options: ["Stay in India", "Quit India", "Fight for Us", "War Now"], answer: "Quit India", curiosity: "Il movimento 'Quit India' (Lasciate l'India) fu accompagnato dallo slogan 'Do or Die' (Agire o Morire). Gandhi chiarì che non intendeva l'uso della violenza, ma la determinazione a non accettare più il dominio britannico. La risposta britannica fu durissima: Gandhi e quasi tutto il comitato del Congresso furono arrestati e rimasero in prigione per gran parte della guerra. Sua moglie Kasturba morì proprio durante questa prigionia nel 1944." },
+            { id: 13, cat: "Vita Quotidiana", title: "L'Ashram", context: "La riforma politica era inseparabile dalla riforma personale.", question: "Qual era il nome del suo famoso Ashram?", type: "choice", options: ["Sabarmati", "Lotus Temple", "Varanasi", "Golden Temple"], answer: "Sabarmati", curiosity: "L'Ashram era un esperimento di vita comunitaria. Gli abitanti facevano voto di verità, non-violenza, castità, povertà e controllo del palato. Non c'erano servitori: ognuno doveva svolgere lavori manuali. Gandhi credeva che solo chi riusciva a dominare se stesso avrebbe potuto guidare un'intera nazione verso la libertà. Dalla sede di Sabarmati partì anche la celebre Marcia del Sale, rendendo il luogo il cuore pulsante della rivoluzione spirituale indiana." },
+            { id: 14, cat: "Cultura", title: "Il Mahatma", context: "Oggi il mondo lo conosce con questo appellativo spirituale.", question: "Cosa significa 'Mahatma'?", type: "choice", options: ["Grande Re", "Grande Anima", "Il Saggio", "Il Guerriero"], answer: "Grande Anima", curiosity: "Il titolo gli fu conferito dal poeta Rabindranath Tagore. Gandhi scrisse nella sua autobiografia che il titolo 'Mahatma' lo addolorava profondamente, poiché sentiva di avere ancora molti difetti e temeva che la gente, divinizzandolo, smettesse di seguire i suoi insegnamenti pratici. Preferiva essere chiamato 'Bapu' (papà), un termine che rifletteva meglio il suo rapporto di guida paterna verso il popolo indiano." },
+            { id: 15, cat: "Storia", title: "Indipendenza", context: "Dopo decenni di lotte, il 15 agosto 1947 fu un giorno storico.", question: "In che anno l'India divenne indipendente?", type: "choice", options: ["1945", "1947", "1950", "1939"], answer: "1947", curiosity: "L'indipendenza arrivò a mezzanotte. Mentre Nehru teneva il suo celebre discorso, Gandhi non partecipò ai festeggiamenti a Delhi. Si trovava a Calcutta, digiunando e pregando per fermare le violenze intercomunitarie tra indù e musulmani che stavano insanguinando il confine. Per lui, un'India libera ma divisa e violenta non era il traguardo che aveva sognato, ma un monito sulle difficoltà della convivenza pacifica." },
+            { id: 16, cat: "Metodo", title: "Il Digiuno", context: "Gandhi usava il digiuno come strumento politico e spirituale.", question: "Perché digiunava durante gli scontri religiosi?", type: "choice", options: ["Per punire se stesso", "Per risparmiare cibo", "Perché non aveva appetito", "Per sport"], answer: "Per punire se stesso", curiosity: "Gandhi digiunava per 'penitenza'. Sentiva che se i suoi seguaci ricorrevano alla violenza, era perché lui non era stato un leader abbastanza puro. Il suo digiuno più famoso fu quello di Calcutta nel 1947: in soli tre giorni, la sua determinazione a morire di fame portò i capi delle fazioni a gettare le armi ai suoi piedi, promettendo la pace. Fu un esempio unico nella storia di come un singolo individuo possa fermare una guerra civile con la sola forza della volontà." },
+            { id: 17, cat: "Eredità", title: "Influenze Globali", context: "La lezione di Gandhi ha superato i confini dell'India.", question: "Quale leader americano si ispirò direttamente a lui?", type: "choice", options: ["Abraham Lincoln", "Martin Luther King Jr.", "John F. Kennedy", "Barack Obama"], answer: "Martin Luther King Jr.", curiosity: "Martin Luther King Jr. disse che Gandhi aveva fornito il metodo per la lotta per i diritti civili degli afroamericani. King capì che la non-violenza poteva essere applicata con successo anche negli Stati Uniti. Anche Nelson Mandela si ispirò a Gandhi nella lotta contro l'apartheid in Sudafrica, definendolo 'il guerriero sacro'. La sua filosofia ha influenzato movimenti democratici in tutto il mondo, dalla Polonia alle Filippine." },
+            { id: 18, cat: "Tragedia", title: "L'Assassinio", context: "Gandhi fu vittima dell'odio radicale il 30 gennaio 1948.", question: "Chi fu l'attentatore?", type: "choice", options: ["Un soldato inglese", "Nathuram Godse", "Un politico", "Uno sconosciuto"], answer: "Nathuram Godse", curiosity: "Godse era un fanatico indù che accusava Gandhi di essere troppo accondiscente verso i musulmani. Prima di sparare, si inchinò in segno di rispetto, a testimonianza dell'aura di santità che circondava Gandhi persino per i suoi nemici. Gandhi morì con un gesto di perdono. Le sue ceneri furono divise in vari contenitori e inviate in tutta l'India e nel mondo, per permettere a tutti i popoli di rendere omaggio alla sua memoria." },
+            { id: 19, cat: "Iconografia", title: "Le Tre Scimmie", context: "Gandhi possedeva pochissimi oggetti simbolici.", question: "Qual è il messaggio delle tre scimmie?", type: "choice", options: ["Non vedere, sentire, parlare del male", "Lavorare sempre", "Ridere di tutto", "Vivere nel silenzio"], answer: "Non vedere, sentire, parlare del male", curiosity: "Mizaru, Kikazaru e Iwazaru rappresentavano per Gandhi la disciplina dei sensi. Sosteneva che se una persona non si espone al male e non pronuncia parole d'odio, la sua mente rimane pura. Questo minimalismo era parte della sua ricerca della verità: si spogliò di ogni possedimento superfluo per essere libero di servire l'umanità senza distrazioni materiali, vivendo con solo ciò che era strettamente necessario." },
+            { id: 20, cat: "Memoria", title: "Il Messaggio", context: "Una delle frasi più famose attribuite a lui riguarda la sua vita.", question: "Qual è il significato delle sue ultime parole?", type: "choice", options: ["Addio India", "Oh Dio (He Ram)", "Non uccidetemi", "Sia fatta pace"], answer: "Oh Dio (He Ram)", curiosity: "Le sue ultime parole 'He Ram' testimoniano la sua fede incrollabile. Gandhi diceva: 'La mia vita è il mio messaggio'. La sua vittoria non fu solo politica, ma umana: dimostrò che è possibile sfidare l'oppressione senza odio. Ogni anno, il 2 ottobre, il mondo celebra la Giornata Internazionale della Non-Violenza. La sua eredità ci ricorda che 'non c'è strada verso la pace, la pace è la strada'." }
+        ];
+
+        let currentIdx = 0;
+        let solved = new Set();
+        let userAnswers = {};
+
+        function startGame() {
+            document.getElementById('intro-screen').classList.add('hidden');
+            document.getElementById('quiz-screen').classList.remove('hidden');
+            initNav();
+            renderStep();
+        }
+
+        function initNav() {
+            const nav = document.getElementById('step-nav');
+            nav.innerHTML = '';
+            questData.forEach((q, idx) => {
+                const btn = document.createElement('div');
+                btn.id = `nav-${idx}`;
+                btn.className = 'step-indicator';
+                btn.innerText = q.id;
+                btn.onclick = () => jumpToStep(idx);
+                nav.appendChild(btn);
+            });
+        }
+
+        function jumpToStep(idx) {
+            currentIdx = idx;
+            renderStep();
+        }
+
+        function renderStep() {
+            const q = questData[currentIdx];
+            const main = document.getElementById('main-content');
+            const feedback = document.getElementById('feedback-msg');
+            
+            document.getElementById('category-label').innerText = q.cat;
+            document.getElementById('step-title').innerText = `${q.id}. ${q.title}`;
+            document.getElementById('score-label').innerText = `Tappa ${q.id}/20`;
+            document.getElementById('progress-fill').style.width = `${(solved.size / 20) * 100}%`;
+            
+            document.querySelectorAll('.step-indicator').forEach((el, idx) => {
+                el.classList.remove('active');
+                if (idx === currentIdx) el.classList.add('active');
+                if (solved.has(idx)) el.classList.add('solved');
+            });
+
+            feedback.classList.add('hidden');
+            const checkBtn = document.getElementById('check-btn');
+            
+            if (solved.has(currentIdx)) {
+                checkBtn.classList.add('hidden');
+                showCuriosity(q.curiosity);
+            } else {
+                checkBtn.classList.remove('hidden');
+                document.getElementById('curiosity-box').classList.add('hidden');
+            }
+
+            let html = `
+                <div class="mb-6 italic text-slate-500 border-l-4 border-slate-200 pl-4 text-sm leading-relaxed">${q.context}</div>
+                <h3 class="text-xl font-bold mb-8 text-slate-800">${q.question}</h3>
+            `;
+
+            if (q.type === "choice" || q.type === "tf") {
+                html += `<div class="grid grid-cols-1 md:grid-cols-2 gap-4">`;
+                const options = q.type === "tf" ? [true, false] : q.options;
+                options.forEach(opt => {
+                    const label = q.type === "tf" ? (opt ? "VERO" : "FALSO") : opt;
+                    let classes = "option-btn";
+                    if (userAnswers[currentIdx] === opt) classes += " selected";
+                    if (solved.has(currentIdx) && (opt === q.answer || String(opt) === String(q.answer))) classes += " correct";
+                    
+                    html += `
+                        <button onclick="selectAnswer('${opt}')" ${solved.has(currentIdx) ? 'disabled' : ''} class="${classes}">
+                            ${label}
+                        </button>
+                    `;
+                });
+                html += `</div>`;
+            }
+
+            main.innerHTML = html;
+        }
+
+        function selectAnswer(val) {
+            if (solved.has(currentIdx)) return;
+            if (val === "true") val = true;
+            if (val === "false") val = false;
+            userAnswers[currentIdx] = val;
+            renderStep();
+        }
+
+        function validateAnswer() {
+            const q = questData[currentIdx];
+            const userAns = userAnswers[currentIdx];
+            const feedback = document.getElementById('feedback-msg');
+            const main = document.getElementById('main-content');
+
+            if (userAns === undefined) {
+                feedback.innerText = "Scegli un'opzione prima di verificare.";
+                feedback.className = "mt-4 p-4 rounded-xl text-center font-bold bg-amber-100 text-amber-700";
+                feedback.classList.remove('hidden');
+                return;
+            }
+
+            const isCorrect = (userAns === q.answer || String(userAns) === String(q.answer));
+
+            if (isCorrect) {
+                solved.add(currentIdx);
+                feedback.innerText = "Risposta Esatta! Hai sbloccato una nuova curiosità.";
+                feedback.className = "mt-4 p-4 rounded-xl text-center font-bold bg-emerald-100 text-emerald-700";
+                feedback.classList.remove('hidden');
+                renderStep();
+                setTimeout(() => {
+                    document.getElementById('curiosity-box').scrollIntoView({ behavior: 'smooth' });
+                }, 300);
+            } else {
+                feedback.innerText = "La risposta non è corretta. Riprova.";
+                feedback.className = "mt-4 p-4 rounded-xl text-center font-bold bg-red-100 text-red-700";
+                feedback.classList.remove('hidden');
+                main.classList.add('shake');
+                setTimeout(() => main.classList.remove('shake'), 400);
+            }
+        }
+
+        function showCuriosity(txt) {
+            const box = document.getElementById('curiosity-box');
+            const textEl = document.getElementById('curiosity-text');
+            const paragraphs = txt.split('. ').map((p, i, arr) => (i < arr.length - 1) ? p + '.' : p);
+            textEl.innerHTML = paragraphs.map(p => `<p>${p}</p>`).join('');
+            box.classList.remove('hidden');
+        }
+
+        function changeStep(dir) {
+            if (dir === 1 && currentIdx < 19) {
+                currentIdx++;
+            } else if (dir === -1 && currentIdx > 0) {
+                currentIdx--;
+            }
+            renderStep();
+        }
+
+        function tryFinish() {
+            if (solved.size === 20) {
+                document.getElementById('quiz-screen').classList.add('hidden');
+                document.getElementById('end-screen').classList.remove('hidden');
+                document.getElementById('final-stats').innerText = "BRAVO! Hai ripercorso l'intero cammino del Mahatma.";
+            } else {
+                const feedback = document.getElementById('feedback-msg');
+                feedback.innerText = `Completa tutte le tappe! (${solved.size}/20)`;
+                feedback.className = "mt-4 p-4 rounded-xl text-center font-bold bg-orange-600 text-white shadow-lg";
+                feedback.classList.remove('hidden');
+            }
+        }
+    </script>
+</body>
+</html>
